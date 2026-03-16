@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title><%= title %> — TidyData Reporting</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; display: flex; min-height: 100vh; }
+    nav {
+      width: 200px;
+      background: #1a1d27;
+      border-right: 1px solid #2a2d3e;
+      padding: 1.5rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      flex-shrink: 0;
+    }
+    .logo { font-size: 0.75rem; color: #4f6ef7; font-weight: 700; letter-spacing: 2px; margin-bottom: 1.2rem; padding-left: 0.5rem; }
+    nav a {
+      display: block;
+      padding: 0.55rem 0.75rem;
+      border-radius: 6px;
+      color: #888;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    nav a:hover { background: #2a2d3e; color: #fff; }
+    nav a.active { background: #1e2a5e; color: #4f6ef7; font-weight: 600; }
+    nav .spacer { flex: 1; }
+    nav .user-info { font-size: 0.75rem; color: #555; padding: 0.5rem; }
+    nav .logout { color: #f87171; }
+    main { flex: 1; padding: 2rem; }
+    h1 { font-size: 1.4rem; color: #fff; margin-bottom: 1.5rem; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="logo">TIDYDATA</div>
+    <a href="/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">📊 Dashboard</a>
+    <a href="/reports"   class="<%= active === 'reports'   ? 'active' : '' %>">📋 Reports</a>
+    <a href="/charts"    class="<%= active === 'charts'    ? 'active' : '' %>">📈 Charts</a>
+    <div class="spacer"></div>
+    <div class="user-info">Signed in as <strong><%= user.username %></strong></div>
+    <a href="/logout" class="logout">⬅ Logout</a>
+  </nav>
+  <main>

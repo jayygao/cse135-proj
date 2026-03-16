@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+    <div class="page-header">
+      <div id="title-and-description">
+        <h1>🖱 Behavioral</h1>
+        <p>User activity events and interaction patterns.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Events by Type</div>
+      <div class="chart-wrap">
+        <canvas id="behavChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent Events (last 100)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Session</th>
+              <th>Event Type</th>
+              <th>Page URL</th>
+              <th>Recorded At</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (rows.length === 0) { %>
+            <tr><td colspan="5" style="color:var(--muted); text-align:center; padding:2rem;">No data yet.</td></tr>
+            <% } %>
+            <% rows.forEach(row => { %>
+            <tr>
+              <td><%= row.id %></td>
+              <td title="<%= row.session_id %>"><%= row.session_id ? row.session_id.substring(0, 12) + '…' : '—' %></td>
+              <td><span style="background:rgba(91,124,250,0.15);color:#5b7cfa;padding:0.15rem 0.5rem;border-radius:4px;font-size:0.75rem;"><%= row.event_type || '—' %></span></td>
+              <td title="<%= row.page_url %>"><%= row.page_url || '—' %></td>
+              <td><%= row.created_at ? new Date(row.created_at).toLocaleString() : '—' %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const raw = <%- chartData %>;
+  const labels = raw.map(r => r.event_type || 'unknown');
+  const values = raw.map(r => parseInt(r.count) || 0);
+  const colors = ['#5b7cfa','#38d9a9','#fbbf24','#f87171','#a78bfa','#34d399','#fb923c'];
+
+  new Chart(document.getElementById('behavChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Event Count',
+        data: values,
+        backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#6b7280' }, grid: { color: '#232638' } },
+        y: { ticks: { color: '#6b7280' }, grid: { color: '#232638' } }
+      }
+    }
+  });
+</script>
+
+<button onclick="exportPDF()" class="btn btn-primary" style="position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+  ⬇ Export PDF
+</button>
+<script>
+function exportPDF() {
+  window.print();
+}
+</script>
+</body>
+</html>

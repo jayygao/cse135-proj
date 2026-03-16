@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+    <div class="page-header">
+      <div id="title-and-description">
+        <h1>📋 Saved Reports</h1>
+        <p>Shared views accessible to all users including viewers.</p>
+      </div>
+    </div>
+
+    <% if (user.role !== 'viewer') { %>
+    <div class="card">
+      <div class="card-title">Save a New Report</div>
+      <form method="POST" action="/reports" style="display:grid; grid-template-columns:1fr 1fr auto; gap:0.75rem; align-items:end;">
+        <div class="form-group" style="margin:0;">
+          <label>Report Title</label>
+          <input type="text" name="title" required placeholder="e.g. Weekly Performance Summary">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Section</label>
+          <select name="section" required>
+            <option value="">Select section…</option>
+            <option value="performance">Performance</option>
+            <option value="behavioral">Behavioral</option>
+            <option value="static">Static</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="height:38px;">Save Report</button>
+      </form>
+    </div>
+    <% } %>
+
+    <div class="card">
+      <div class="card-title">All Saved Reports (<%= reports.length %>)</div>
+      <% if (reports.length === 0) { %>
+        <p style="color:var(--muted); padding:1rem 0;">No reports saved yet.</p>
+      <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Section</th>
+              <th>Created By</th>
+              <th>Date</th>
+              <% if (user.role !== 'viewer') { %><th></th><% } %>
+            </tr>
+          </thead>
+          <tbody>
+            <% reports.forEach(r => { %>
+            <tr>
+              <td><strong><%= r.title %></strong><% if (r.description) { %><br><span style="color:var(--muted);font-size:0.75rem;"><%= r.description %></span><% } %></td>
+              <td><span style="background:rgba(56,217,169,0.15);color:#38d9a9;padding:0.15rem 0.5rem;border-radius:4px;font-size:0.75rem;"><%= r.section %></span></td>
+              <td><%= r.created_by_name || '—' %></td>
+              <td><%= new Date(r.created_at).toLocaleDateString() %></td>
+              <% if (user.role !== 'viewer') { %>
+              <td>
+                <form method="POST" action="/reports/delete/<%= r.id %>" onsubmit="return confirm('Delete this report?')">
+                  <button type="submit" class="btn btn-danger" style="padding:0.3rem 0.6rem; font-size:0.75rem;">Delete</button>
+                </form>
+              </td>
+              <% } %>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+    </div>
+  </main>
+</div>
+</body>
+</html>

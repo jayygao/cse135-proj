@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+    
+    <div id="content">
+      <div class="page-header">
+        <div id="title-and-description">
+          <h1>Analytics Dashboard</h1>
+          <p>Welcome back, <strong><%= user.username %></strong>. Here's your analytics overview.</p>
+        </div>
+
+        <input type="date" id="date-start">
+        <input type="date" id="date-end">
+      </div>
+
+      <div class="card-title">Summary Metrics</div>
+      <div id="cards" class="stats-grid"></div>
+
+      <div class="card-title">Pageviews Per Day Line Chart</div>
+      <canvas id="views-per-day-chart"></canvas>
+      
+      <div class="card-title">Top Pages By Views</div>
+      <div id="top-pages"></div>
+
+      <!-- <div class="card">
+        <div class="card-title">Quick Navigation</div>
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+          <% if (user.role === 'super_admin' || (user.sections && user.sections.includes('performance'))) { %>
+          <a href="/performance" class="btn btn-ghost">⚡ Performance Data</a>
+          <% } %>
+          <% if (user.role === 'super_admin' || (user.sections && user.sections.includes('behavioral'))) { %>
+          <a href="/behavioral" class="btn btn-ghost">🖱 Behavioral Data</a>
+          <% } %>
+          <% if (user.role === 'super_admin' || (user.sections && user.sections.includes('static'))) { %>
+          <a href="/static" class="btn btn-ghost">🖥 Static Data</a>
+          <% } %>
+          <a href="/reports" class="btn btn-ghost">📋 Saved Reports</a>
+          <% if (user.role === 'super_admin') { %>
+          <a href="/admin" class="btn btn-ghost">👥 Manage Users</a>
+          <% } %>
+        </div> -->
+      </div>
+    </div>
+    
+  </main>
+</div>
+</body>
+</html>
+
+<script>
+(function() {
+  'use strict';
+
+  const API_BASE = '/api';
+  let currentUser = null;
+
+  async function checkAuth() {
+    try {
+      const res = await fetch('/dashboard', { credentials: 'include' });
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return false;
+      }
+      if (!res.ok) {
+        return false;
+      }
+      
+      currentUser = null;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function api(endpoint) {
+    const dates = getDateRange();
+    const url = `${API_BASE}${endpoint}?start=${dates.start}&end=${dates.end}`;
+    const res = await fetch(url, { credentials: 'include' });
+    if (res.status === 401) {
+      window.location.href = '/login';
+      return null;
+    }
+    if (!res.ok) {
+      console.error('API error', res.status, url);
+      return null;
+    }
+    let json;
+    try {
+      json = await res.json();
+    } catch (e) {
+      console.error('Failed to parse JSON from', url, e);
+      return null;
+    }
+    return json && json.success ? json.data : null;
+  }
+
+  function getDateRange() {
+    const end =
+      document.getElementById('date-end')?.value ||
+      new Date().toISOString().slice(0, 10);
+    const start =
+      document.getElementById('date-start')?.value ||
+      new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    return { start, end };
+  }
+
+  function renderCards(data) {
+    const container = document.getElementById('cards');
+    if (!container || !data) return;
+    container.innerHTML = '';
+    const metrics = [
+      { label: 'Total Pageviews', value: (data.total_pageviews || 0).toLocaleString() },
+      { label: 'Total Sessions', value: (data.total_sessions || 0).toLocaleString() },
+      { label: 'Avg Load Time', value: (data.avg_load_time_ms || 0) + ' ms' },
+      { label: 'Total Errors', value: (data.total_errors || 0).toLocaleString() }
+    ];
+    metrics.forEach(m => {
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = m.label;
+
+      const value = document.createElement('div');
+      value.className = 'value';
+      value.textContent = m.value;
+
+      card.appendChild(label);
+      card.appendChild(value);
+      container.appendChild(card);
+    });
+  }
+
+  // Overall view line chart with axes, ticks, and labels
+  function renderLineChart(canvas, dataPoints, labelKey, valueKey) {
+    if (!canvas || !dataPoints || dataPoints.length === 0) return;
+    const ctx = canvas.getContext('2d');
+    const W = (canvas.width = canvas.offsetWidth);
+    const H = (canvas.height = 260);
+    const pad = { top: 30, right: 24, bottom: 50, left: 60 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    ctx.clearRect(0, 0, W, H);
+
+    const values = dataPoints.map((d) => Number(d[valueKey]));
+    const maxVal = Math.max(...values, 1);
+
+    // Y-axis ticks and grid
+    const yTicks = 4;
+    ctx.strokeStyle = '#2a2d3e';
+    ctx.lineWidth = 1;
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#888';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= yTicks; i++) {
+      const t = i / yTicks;
+      const y = pad.top + (1 - t) * plotH;
+      const v = Math.round(maxVal * t);
+      // grid line
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(W - pad.right, y);
+      ctx.stroke();
+      // label
+      ctx.fillText(v.toLocaleString(), pad.left - 8, y + 3);
+    }
+
+    // Axes
+    ctx.strokeStyle = '#ddd';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    // Y axis
+    ctx.moveTo(pad.left, pad.top);
+    ctx.lineTo(pad.left, pad.top + plotH);
+    // X axis
+    ctx.lineTo(pad.left + plotW, pad.top + plotH);
+    ctx.stroke();
+
+    // Line
+    ctx.strokeStyle = '#4f6ef7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    dataPoints.forEach((d, i) => {
+      const x = pad.left + (i / (dataPoints.length - 1 || 1)) * plotW;
+      const y = pad.top + plotH - (values[i] / maxVal) * plotH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Points
+    ctx.fillStyle = '#4f6ef7';
+    const pointRadius = 6;
+    dataPoints.forEach((d, i) => {
+      const x = pad.left + (i / (dataPoints.length - 1 || 1)) * plotW;
+      const y = pad.top + plotH - (values[i] / maxVal) * plotH;
+      ctx.beginPath();
+      ctx.arc(x, y, pointRadius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // X labels (first, middle, last)
+    ctx.fillStyle = '#aaa';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    const xLabelY = pad.top + plotH + 18;
+    [0, Math.floor(dataPoints.length / 2), dataPoints.length - 1].forEach((i) => {
+      if (!dataPoints[i]) return;
+      const x = pad.left + (i / (dataPoints.length - 1 || 1)) * plotW;
+      ctx.fillText(String(dataPoints[i][labelKey]), x, xLabelY);
+    });
+
+    // X axis label
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = '#ccc';
+    ctx.fillText('Date', pad.left + plotW / 2, H - 10);
+
+    // Y axis label
+    ctx.save();
+    ctx.translate(16, pad.top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('Views (Count)', 0, 0);
+    ctx.restore();
+
+    // Chart title
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('Views per day', pad.left + plotW / 2, pad.top - 10);
+  }
+
+  // top pages table
+  function renderTable(container, pages) {
+      if (!container) return;
+      container.innerHTML = '';
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      thead.innerHTML = '<tr><th>URL</th><th>Views</th></tr>';
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      (pages || []).forEach(p => {
+          const tr = document.createElement('tr');
+          const tdUrl = document.createElement('td');
+          tdUrl.textContent = p.url;
+          const tdViews = document.createElement('td');
+          tdViews.textContent = Number(p.views).toLocaleString();
+          tr.appendChild(tdUrl);
+          tr.appendChild(tdViews);
+          tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      container.appendChild(table);
+  }
+
+  async function loadDashboard() {
+    const authed = await checkAuth();
+    if (!authed) return;
+    
+    const data = await api('/dashboard');
+    if (data) renderCards(data);
+    const chartEl = document.getElementById('views-per-day-chart');
+    
+    if (chartEl && data && data.canvas_data) renderLineChart(chartEl, data.canvas_data, 'day', 'view');
+    if (data && data.url_views) renderTable(document.getElementById('top-pages'), data.url_views);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const startInput = document.getElementById('date-start');
+    const endInput = document.getElementById('date-end');
+    if (startInput) startInput.addEventListener('change', loadDashboard);
+    if (endInput) endInput.addEventListener('change', loadDashboard);
+    
+    loadDashboard();
+  });
+})();
+</script>

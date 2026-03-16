@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+
+    <div id="content">
+      <div class="page-header">
+          <div id="title-and-description">
+          <h1>🖥 Error Report</h1>
+          <p>Find and fix errors affecting users</p>
+        </div>
+
+        <input type="date" id="date-start">
+        <input type="date" id="date-end">
+        <button type="button" id="btn-load-errors" class="btn btn-primary">Load</button>
+      </div>
+    </div>
+
+    <div class="card" id="total-errors-card">
+      <div class="card-title">Total Errors</div>
+      <div class="card-value" id="totalErrors">—</div>
+    </div>
+
+    <div class="card" id="errors-section">
+      <div class="card-title">Error trend</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="errorsTrendChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Errors by message</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:left;">Message</th>
+              <th style="text-align:right;">Count</th>
+            </tr>
+          </thead>
+          <tbody id="errorsByMessageBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent Records (last 100)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Session</th>
+              <th>Language</th>
+              <th>Screen</th>
+              <th>Connection</th>
+              <th>JS</th>
+              <th>Cookies</th>
+              <th>Recorded At</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (rows.length === 0) { %>
+            <tr><td colspan="8" style="color:var(--muted); text-align:center; padding:2rem;">No data yet.</td></tr>
+            <% } %>
+            <% rows.forEach(row => { %>
+            <tr>
+              <td><%= row.id %></td>
+              <td title="<%= row.session_id %>"><%= row.session_id ? row.session_id.substring(0, 12) + '…' : '—' %></td>
+              <td><%= row.language || '—' %></td>
+              <td><%= row.screen_width && row.screen_height ? row.screen_width + '×' + row.screen_height : '—' %></td>
+              <td><%= row.connection_type || '—' %></td>
+              <td><%= row.js_enabled != null ? (row.js_enabled ? '✅' : '❌') : '—' %></td>
+              <td><%= row.accepts_cookies != null ? (row.accepts_cookies ? '✅' : '❌') : '—' %></td>
+              <td><%= row.created_at ? new Date(row.created_at).toLocaleString() : '—' %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+  const raw = <%- chartData %>;
+  const labels = raw.map(r => r.connection_type || 'unknown');
+  const values = raw.map(r => parseInt(r.count) || 0);
+  const colors = ['#5b7cfa','#38d9a9','#fbbf24','#f87171','#a78bfa'];
+
+  new Chart(document.getElementById('staticChart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderColor: '#151722',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#6b7280', padding: 16 } }
+      }
+    }
+  });
+
+  let errorsTrendChart = null;
+
+  function setDefaultDateRange() {
+    const startEl = document.getElementById('date-start');
+    const endEl = document.getElementById('date-end');
+    if (!startEl || !endEl) return;
+    const today = new Date();
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    startEl.value = weekAgo.toISOString().slice(0, 10);
+    endEl.value = today.toISOString().slice(0, 10);
+  }
+
+  function renderErrorsByMessage(byMessage) {
+    const tbody = document.getElementById('errorsByMessageBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    const rows = byMessage || [];
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="2" style="color:var(--muted);text-align:center;padding:1rem;">No errors in this range.</td></tr>';
+      return;
+    }
+    rows.forEach(function (row) {
+      const tr = document.createElement('tr');
+      const msgTd = document.createElement('td');
+      msgTd.textContent = row.message || '—';
+      msgTd.style.wordBreak = 'break-word';
+      const countTd = document.createElement('td');
+      countTd.style.textAlign = 'right';
+      countTd.textContent = row.count != null ? row.count : '—';
+      tr.appendChild(msgTd);
+      tr.appendChild(countTd);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderErrorsTrend(trend) {
+    const canvas = document.getElementById('errorsTrendChart');
+    if (!canvas) return;
+    const data = trend || [];
+    const labels = data.map(function (r) {
+      return r.day ? new Date(r.day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    });
+    const values = data.map(function (r) { return r.count != null ? r.count : 0; });
+
+    if (errorsTrendChart) {
+      errorsTrendChart.data.labels = labels;
+      errorsTrendChart.data.datasets[0].data = values;
+      errorsTrendChart.update();
+    } else {
+      errorsTrendChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Errors',
+            data: values,
+            borderColor: '#f87171',
+            backgroundColor: 'rgba(248, 113, 113, 0.1)',
+            fill: true,
+            tension: 0.2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { color: '#6b7280' } },
+            x: { ticks: { color: '#6b7280' } }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+  }
+
+  async function loadErrors() {
+    const startEl = document.getElementById('date-start');
+    const endEl = document.getElementById('date-end');
+    if (!startEl || !endEl) return;
+    let start = startEl.value.trim();
+    let end = endEl.value.trim();
+    if (!start || !end) {
+      setDefaultDateRange();
+      start = startEl.value.trim();
+      end = endEl.value.trim();
+    }
+    const url = '/api/errors?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end);
+    try {
+      const resp = await fetch(url, { credentials: 'include' });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        console.error('Errors API did not return JSON');
+        return;
+      }
+      const json = await resp.json();
+      if (!json.success) {
+        console.error(json.error || 'Request failed');
+        return;
+      }
+      const data = json.data || {};
+      const totalEl = document.getElementById('totalErrors');
+      if (totalEl) totalEl.textContent = data.totalErrors != null ? String(data.totalErrors) : '—';
+      renderErrorsByMessage(data.byMessage);
+      renderErrorsTrend(data.trend);
+    } catch (err) {
+      console.error('loadErrors error:', err);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    setDefaultDateRange();
+    loadErrors();
+    const btn = document.getElementById('btn-load-errors');
+    if (btn) btn.addEventListener('click', loadErrors);
+  });
+</script>
+
+<button onclick="exportPDF()" class="btn btn-primary" style="position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+  ⬇ Export PDF
+</button>
+
+<script>
+function exportPDF() {
+  window.print();
+}
+</script>
+
+</body>
+</html>

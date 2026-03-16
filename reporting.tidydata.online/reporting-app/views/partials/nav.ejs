@@ -1,0 +1,39 @@
+<%
+  const role = user ? user.role : '';
+  const sections = user ? (user.sections || []) : [];
+  const canSee = (s) => role === 'super_admin' || (role === 'analyst' && sections.includes(s));
+%>
+<nav class="sidebar">
+  <div class="logo">TIDYDATA</div>
+
+  <div class="nav-section">Overview</div>
+  <a href="/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">📊 Dashboard</a>
+
+  <% if (role !== 'viewer') { %>
+  <div class="nav-section">Data</div>
+  <% if (canSee('performance')) { %>
+  <a href="/performance" class="<%= active === 'performance' ? 'active' : '' %>">⚡ Performance</a>
+  <% } %>
+  <% if (canSee('behavioral')) { %>
+  <a href="/behavioral" class="<%= active === 'behavioral' ? 'active' : '' %>">🖱 Behavioral</a>
+  <% } %>
+  <% if (canSee('static')) { %>
+  <a href="/static" class="<%= active === 'static' ? 'active' : '' %>">🖥 Errors</a>
+  <% } %>
+  <% } %>
+
+  <div class="nav-section">Reports</div>
+  <a href="/reports" class="<%= active === 'reports' ? 'active' : '' %>">📋 Saved Reports</a>
+
+  <% if (role === 'super_admin') { %>
+  <div class="nav-section">Admin</div>
+  <a href="/admin" class="<%= active === 'admin' ? 'active' : '' %>">👥 Users</a>
+  <% } %>
+
+  <div class="spacer"></div>
+  <div class="user-block">
+    <div class="username"><%= user.username %></div>
+    <div class="role-badge role-<%= user.role %>"><%= user.role.replace('_', ' ') %></div>
+    <a href="/logout" class="logout">Sign out</a>
+  </div>
+</nav>

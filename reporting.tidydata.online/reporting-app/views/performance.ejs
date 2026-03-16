@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+    <div class="page-header">
+      <div id="title-and-description">
+        <h1>⚡ Performance</h1>
+        <p>Page load times and timing breakdowns.</p>
+      </div>
+
+      <input type="date" id="date-start">
+      <input type="date" id="date-end">
+      <button type="button" onclick="loadData()" class="btn btn-primary">Load</button>
+    </div>
+
+    <div class="card-title">Summary Performance Metrics With Web Vitals</div>
+    <div class="perf-cards" style="display:flex;gap:1rem;margin:1.5rem 0;width:100%;">
+      <div id="lcpCard" class="perf-card" style="flex:1;padding:1rem 1.5rem;border-radius:8px;min-width:0;">
+        <div class="perf-card-title" style="font-size:0.85rem;opacity:0.9;margin-bottom:0.25rem;">LCP (P75)</div>
+        <div class="perf-card-value" style="font-size:1.25rem;font-weight:600;">—</div>
+      </div>
+      <div id="clsCard" class="perf-card" style="flex:1;padding:1rem 1.5rem;border-radius:8px;min-width:0;">
+        <div class="perf-card-title" style="font-size:0.85rem;opacity:0.9;margin-bottom:0.25rem;">CLS (P75)</div>
+        <div class="perf-card-value" style="font-size:1.25rem;font-weight:600;">—</div> 
+      </div>
+      <div id="inpCard" class="perf-card" style="flex:1;padding:1rem 1.5rem;border-radius:8px;min-width:0;">
+        <div class="perf-card-title" style="font-size:0.85rem;opacity:0.9;margin-bottom:0.25rem;">INP (P75)</div>
+        <div class="perf-card-value" style="font-size:1.25rem;font-weight:600;">—</div>
+      </div>
+    </div>
+
+    <div class="card-title">Per-Page Table</div>
+    <div class="perf-table-wrap" style="overflow-x:auto;">
+      <table class="perf-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:0.5rem 0.75rem;">URL</th>
+            <th style="text-align:right;padding:0.5rem 0.75rem;">Avg load (ms)</th>
+            <th style="text-align:right;padding:0.5rem 0.75rem;">Avg TTFB (ms)</th>
+            <th style="text-align:right;padding:0.5rem 0.75rem;">LCP</th>
+            <th style="text-align:right;padding:0.5rem 0.75rem;">CLS</th>
+            <th style="text-align:right;padding:0.5rem 0.75rem;">Samples</th>
+          </tr>
+        </thead>
+        <tbody id="perfBody"></tbody>
+      </table>
+    </div>
+
+  </main>
+</div>
+
+
+<script>
+  function showError(msg) {
+    console.error(msg);
+    if (typeof alert !== 'undefined') alert(msg);
+  }
+
+  function setCard(elementId, value, backgroundColor) {
+    const card = document.getElementById(elementId);
+    if (!card) return;
+    const valueEl = card.querySelector('.perf-card-value');
+    if (valueEl) valueEl.textContent = value;
+    card.style.backgroundColor = backgroundColor || 'transparent';
+  }
+
+  function getVitalColor(metric, value) {
+    const thresholds = {
+      lcp:  { good: 2500, poor: 4000 },
+      cls:  { good: 0.1,  poor: 0.25 },
+      inp:  { good: 200,  poor: 500 }
+    };
+    const t = thresholds[metric];
+    
+    if (value < t.good) return '#0cce6b';
+    if (value < t.poor) return '#ffa400';
+    return '#ff4e42';
+  }
+
+  function renderCards(byPage) {
+    // Compute weighted averages across all pages
+    let totalLcp = 0, totalCls = 0, totalInp = 0, totalSamples = 0;
+    for (const row of byPage) {
+        totalLcp += (row.avg_lcp || 0) * row.samples;
+        totalCls += (row.avg_cls || 0) * row.samples;
+        totalInp += (row.avg_inp != null ? row.avg_inp : 0) * row.samples;
+        totalSamples += row.samples;
+    }
+    const avgLcp = totalSamples ? totalLcp / totalSamples : 0;
+    const avgCls = totalSamples ? totalCls / totalSamples : 0;
+    const avgInp = totalSamples ? totalInp / totalSamples : 0;
+
+    setCard('lcpCard', avgLcp ? avgLcp.toFixed(0) + ' ms' : '—', getVitalColor('lcp', avgLcp));
+    setCard('clsCard', avgCls ? avgCls.toFixed(3) : '—', getVitalColor('cls', avgCls));
+    setCard('inpCard', avgInp ? avgInp.toFixed(0) + ' ms' : '—', getVitalColor('inp', avgInp));
+  }
+
+  var PERF_COLUMNS = [
+    { key: 'url', align: 'left' },
+    { key: 'avg_load_ms', align: 'right' },
+    { key: 'avg_ttfb_ms', align: 'right' },
+    { key: 'avg_lcp', align: 'right' },
+    { key: 'avg_cls', align: 'right' },
+    { key: 'samples', align: 'right' }
+  ];
+
+  function renderTable(byPage) {
+    const tbody = document.getElementById('perfBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    for (const row of byPage) {
+      const tr = document.createElement('tr');
+      if (row.avg_load_ms > 3000) {
+        tr.style.borderLeft = '4px solid #ff4e42';
+      }
+      for (const col of PERF_COLUMNS) {
+        const td = document.createElement('td');
+        td.style.textAlign = col.align;
+        td.style.padding = '0.5rem 0.75rem';
+        const val = row[col.key];
+        td.textContent = val != null && val !== '' ? String(val) : '—';
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function setDefaultDateRange() {
+    const startEl = document.getElementById('date-start');
+    const endEl = document.getElementById('date-end');
+    if (!startEl || !endEl) return;
+    const today = new Date();
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    startEl.value = weekAgo.toISOString().slice(0, 10);
+    endEl.value = today.toISOString().slice(0, 10);
+  }
+
+  async function loadData() {
+    try {
+      const startEl = document.getElementById('date-start');
+      const endEl = document.getElementById('date-end');
+      if (!startEl || !endEl) {
+        showError('Date inputs not found.');
+        return;
+      }
+      let start = startEl.value.trim();
+      let end = endEl.value.trim();
+      if (!start || !end) {
+        setDefaultDateRange();
+        start = startEl.value.trim();
+        end = endEl.value.trim();
+      }
+      const url = '/api/performance?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end);
+
+      const resp = await fetch(url, { credentials: 'include' });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        showError(resp.status === 404 ? 'Performance API not found. Restart the server to load the /api/performance route.' : 'Server error: got HTML instead of JSON (status ' + resp.status + ').');
+        return;
+      }
+      const json = await resp.json();
+      if (!json.success) {
+        showError(json.error || 'Request failed');
+        return;
+      }
+
+      const byPage = json.data.byPage || [];
+      renderCards(byPage);
+      renderTable(byPage);
+    } catch (err) {
+      console.error('loadData error:', err);
+      showError(err.message || 'Failed to load data');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    setDefaultDateRange();
+    loadData();
+  });
+</script>
+
+<button onclick="exportPDF()" class="btn btn-primary" style="position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+  ⬇ Export PDF
+</button>
+<script>
+function exportPDF() {
+  window.print();
+}
+</script>
+</body>
+</html>

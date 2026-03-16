@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="https://t.contentsquare.net/uxa/32608bf1106f4.js"></script>
+
+    <script src="https://cdn.logr-in.com/LogRocket.min.js" crossorigin="anonymous"></script>
+    <script>window.LogRocket && window.LogRocket.init('nprzds/tidydatawebsite');</script>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-D23FQNFGZ4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+
+        gtag('config', 'G-D23FQNFGZ4');
+    </script>
+    
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jay Gao - CSE 135 Member</title>
+    <link rel="stylesheet" href="../style.css">
+    <link rel="icon" type="image/png" href="../favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <h1>Member Profile</h1>
+            <a href="../index.html" style="color: var(--secondary-color); text-decoration: none;">&larr; Back to
+                Team</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="profile-header">
+            <div class="profile-avatar">
+                <!-- Simple text avatar or image placeholder -->
+                JG
+            </div>
+            <h2>Jay Gao</h2>
+            <p class="tagline">unemployed maxxing</p>
+        </div>
+
+        <section class="profile-content">
+            <h3>About Me</h3>
+            <p>I'm Jay and I'm currently a senior at UCSD studying Math and Computer Science</p>
+
+            <h3>My Goal</h3>
+            <p>Have a great understanding of backend / database design and infrastructure from this class.</p>
+
+            <div id="fun-fact-container">
+                <h4>Dynamic Fun Fact</h4>
+                <p id="fun-fact-text">Loading...</p>
+                <button id="new-fact-btn" class="button">New Fact</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const facts = [
+            "I don't like Python.",
+            "11000 tropies on Clash Royale.",
+            "Java is my #1 language.",
+            "I despise Claude Code.",
+            "Help."
+        ];
+
+        const factElement = document.getElementById('fun-fact-text');
+        const btnElement = document.getElementById('new-fact-btn');
+
+        function showRandomFact() {
+            const randomIndex = Math.floor(Math.random() * facts.length);
+            factElement.textContent = facts[randomIndex];
+            factElement.style.opacity = 0;
+            requestAnimationFrame(() => {
+                factElement.style.transition = 'opacity 0.5s';
+                factElement.style.opacity = 1;
+            });
+        }
+
+        btnElement.addEventListener('click', showRandomFact);
+
+        // Initial load
+        showRandomFact();
+    </script>
+</body>
+
+</html>

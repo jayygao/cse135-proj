@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — TidyData</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <%- include('./partials/nav', { active, user }) %>
+  <main class="content">
+    <div class="page-header">
+      <div id="title-and-description">
+        <h1>👥 User Management</h1>
+        <p>Create users and manage their roles and section access.</p>
+      </div>
+    </div>
+
+    <% const qs = new URLSearchParams ? null : null %>
+    <% if (error)   { %><div class="alert alert-error"><%= error %></div><% } %>
+    <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+
+    <!-- Create user -->
+    <div class="card">
+      <div class="card-title">Create New User</div>
+      <form method="POST" action="/admin/users/create">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem;">
+          <div class="form-group" style="margin:0;">
+            <label>Username</label>
+            <input type="text" name="username" required>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Password</label>
+            <input type="password" name="password" required minlength="6">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Role</label>
+            <select name="role" required id="newRole" onchange="toggleSections(this.value)">
+              <option value="viewer">Viewer</option>
+              <option value="analyst">Analyst</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" id="sectionPicker" style="display:none; margin-top:0.75rem;">
+          <label>Allowed Sections</label>
+          <div class="checkbox-group">
+            <% sections.forEach(s => { %>
+            <label><input type="checkbox" name="sections" value="<%= s %>"> <%= s.charAt(0).toUpperCase() + s.slice(1) %></label>
+            <% }) %>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:0.75rem;">Create User</button>
+      </form>
+    </div>
+
+    <!-- Users table -->
+    <div class="card">
+      <div class="card-title">All Users (<%= users.length %>)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Sections</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% users.forEach(u => { %>
+            <tr>
+              <td><strong><%= u.username %></strong></td>
+              <td><span class="role-badge role-<%= u.role %>"><%= u.role.replace('_',' ') %></span></td>
+              <td>
+                <% if (u.role === 'analyst' && u.sections && u.sections.length > 0) { %>
+                  <%= u.sections.join(', ') %>
+                <% } else if (u.role === 'super_admin') { %>
+                  <span style="color:var(--muted)">all</span>
+                <% } else { %>
+                  <span style="color:var(--muted)">—</span>
+                <% } %>
+              </td>
+              <td><%= new Date(u.created_at).toLocaleDateString() %></td>
+              <td style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <!-- Change role -->
+                <form method="POST" action="/admin/users/<%= u.id %>/role" style="display:flex;gap:0.3rem;">
+                  <select name="role" style="padding:0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:0.75rem;">
+                    <option value="viewer"      <%= u.role==='viewer'      ?'selected':'' %>>Viewer</option>
+                    <option value="analyst"     <%= u.role==='analyst'     ?'selected':'' %>>Analyst</option>
+                    <option value="super_admin" <%= u.role==='super_admin' ?'selected':'' %>>Super Admin</option>
+                  </select>
+                  <button type="submit" class="btn btn-ghost" style="padding:0.3rem 0.5rem;font-size:0.75rem;">Role</button>
+                </form>
+
+                <!-- Update sections (analysts only) -->
+                <% if (u.role === 'analyst') { %>
+                <form method="POST" action="/admin/users/<%= u.id %>/sections" style="display:flex;gap:0.3rem;align-items:center;">
+                  <% sections.forEach(s => { %>
+                  <label style="font-size:0.75rem;color:var(--text);display:flex;align-items:center;gap:0.2rem;">
+                    <input type="checkbox" name="sections" value="<%= s %>" <%= u.sections && u.sections.includes(s) ? 'checked' : '' %>>
+                    <%= s %>
+                  </label>
+                  <% }) %>
+                  <button type="submit" class="btn btn-ghost" style="padding:0.3rem 0.5rem;font-size:0.75rem;">Save</button>
+                </form>
+                <% } %>
+
+                <!-- Delete -->
+                <% if (u.id !== user.id) { %>
+                <form method="POST" action="/admin/users/<%= u.id %>/delete" onsubmit="return confirm('Delete <%= u.username %>?')">
+                  <button type="submit" class="btn btn-danger" style="padding:0.3rem 0.5rem;font-size:0.75rem;">Delete</button>
+                </form>
+                <% } %>
+              </td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+function toggleSections(role) {
+  document.getElementById('sectionPicker').style.display = role === 'analyst' ? 'block' : 'none';
+}
+// Read success/error from URL params
+const params = new URLSearchParams(window.location.search);
+if (params.get('success')) {
+  const el = document.createElement('div');
+  el.className = 'alert alert-success';
+  el.textContent = params.get('success');
+  document.querySelector('.page-header').after(el);
+}
+if (params.get('error')) {
+  const el = document.createElement('div');
+  el.className = 'alert alert-error';
+  el.textContent = params.get('error');
+  document.querySelector('.page-header').after(el);
+}
+</script>
+</body>
+</html>

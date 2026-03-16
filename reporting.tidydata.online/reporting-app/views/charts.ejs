@@ -1,0 +1,184 @@
+<%- include('./layout_top', { title: 'Charts', active, user }) %>
+<script src="https://d3js.org/d3.v6.js"></script>
+
+<h1>Charts</h1>
+<p style="color:#666; font-size:0.9rem; margin-bottom:1.5rem;">Data visualizations — Step 3 will wire these up to your database.</p>
+
+<div style="background:#1a1d27; border:1px solid #2a2d3e; border-radius:8px; padding:1.5rem;">
+  <div id="bar_dataviz"></div>
+
+  <div id="line_dataviz" style="margin-top:2rem;"></div>
+</div>
+
+<script>
+  const margin = {top: 55, right: 30, bottom: 70, left: 60},
+    width = 600 - margin.left - margin.right,
+    height = 400 - margin.top - margin.bottom;
+
+  const svg = d3.select("#bar_dataviz")
+    .append("svg")
+      .attr("width", width + margin.left + margin.right)
+      .attr("height", height + margin.top + margin.bottom)
+    .append("g")
+      .attr("transform", `translate(${margin.left},${margin.top})`);
+
+
+  d3.json('https://collector.tidydata.online/api/static').then(function(data) {
+
+    const cleanData = data.filter(d => d.js_enabled != null);
+
+    const rolledData = d3.rollup(
+      cleanData,
+      v => v.length,
+      d => d.js_enabled
+    );
+
+    const tData = Array.from(rolledData, ([key, value]) => ({ key, value }));
+    const total = tData.reduce((sum, d) => sum + d.value, 0);
+    tData.forEach(d => { d.value = total > 0 ? d.value / total : 0; });
+
+    // x axis
+    const x = d3.scaleBand()
+      .range([ 0, width ])
+      .domain(tData.map(d => d.key ? "True" : "False"))
+      .padding(0.2);
+    
+    svg.append("g")
+      .attr("transform", `translate(0, ${height})`)
+      .call(d3.axisBottom(x))
+      .selectAll("text")
+        .style("text-anchor", "middle");
+
+    // y axis (proportions 0–1, formatted as %)
+    const y = d3.scaleLinear()
+      .domain([0, 1])
+      .range([ height, 0]);
+
+    svg.append("g")
+      .call(d3.axisLeft(y).tickFormat(d3.format(".001")));
+
+    // bars
+    svg.selectAll("mybar")
+      .data(tData)
+      .join("rect")
+        .attr("x", d => x(d.key ? "True" : "False"))
+        .attr("y", d => y(d.value))
+        .attr("width", x.bandwidth())
+        .attr("height", d => height - y(d.value))
+        .attr("fill", "#4f6ef7")
+    
+
+    svg.append("text")
+      .attr("x", width / 2)
+      .attr("y", -30)
+      .attr("text-anchor", "middle")
+      .style("font-size", "23px")
+      .style("fill", "#fff")
+      .text("Users with JavaScript Enabled on Browser");
+
+    svg.append("text")
+      .attr("x", -35)
+      .attr("y", height / 2)
+      .attr("transform", `rotate(-90, -35, ${height / 2})`)
+      .attr("text-anchor", "middle")
+      .style("font-size", "16px")
+      .style("fill", "#fff")
+      .text("Proportion of Users");
+  });
+
+  // line chart: users per day
+  const lineMargin = { top: 55, right: 30, bottom: 70, left: 60 };
+  const lineWidth = 600 - lineMargin.left - lineMargin.right;
+  const lineHeight = 400 - lineMargin.top - lineMargin.bottom;
+
+  const lineSvg = d3.select("#line_dataviz")
+    .append("svg")
+      .attr("width", lineWidth + lineMargin.left + lineMargin.right)
+      .attr("height", lineHeight + lineMargin.top + lineMargin.bottom)
+    .append("g")
+      .attr("transform", `translate(${lineMargin.left},${lineMargin.top})`);
+
+  d3.json('https://collector.tidydata.online/api/static').then(function(data) {
+    const withDate = data.filter(d => d.created_at != null);
+    if (!withDate.length) return;
+
+    const dayKey = d => {
+      const date = new Date(d.created_at);
+      return date.toISOString().slice(0, 10);
+    };
+
+    const byDay = d3.rollup(
+      withDate,
+      v => v.length,
+      dayKey
+    );
+
+    const lineData = Array.from(byDay.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (!lineData.length) return;
+
+    const xLine = d3.scalePoint()
+      .domain(lineData.map(d => d.date))
+      .range([0, lineWidth])
+      .padding(0);
+
+    const yLine = d3.scaleLinear()
+      .domain([0, d3.max(lineData, d => d.count)])
+      .range([lineHeight, 0])
+      .nice();
+
+    const line = d3.line()
+      .x(d => xLine(d.date))
+      .y(d => yLine(d.count));
+
+    lineSvg.append("path")
+      .datum(lineData)
+      .attr("fill", "none")
+      .attr("stroke", "#fff")
+      .attr("stroke-width", 2)
+      .attr("d", line);
+
+    lineSvg.selectAll("circle")
+      .data(lineData)
+      .join("circle")
+      .attr("cx", d => xLine(d.date))
+      .attr("cy", d => yLine(d.count))
+      .attr("r", 5)
+      .attr("fill", "#4f6ef7")
+      .attr("stroke", "#4f6ef7")
+
+    lineSvg.append("g")
+      .attr("transform", `translate(0, ${lineHeight})`)
+      .call(d3.axisBottom(xLine))
+      .selectAll("text")
+        .attr("transform", "rotate(-45)")
+        .style("text-anchor", "end")
+        .style("fill", "#fff");
+
+    lineSvg.append("g")
+      .call(d3.axisLeft(yLine))
+      .selectAll("text")
+        .style("fill", "#fff");
+
+    lineSvg.append("text")
+      .attr("x", -35)
+      .attr("y", lineHeight / 2)
+      .attr("transform", `rotate(-90, -35, ${lineHeight / 2})`)
+      .attr("text-anchor", "middle")
+      .style("font-size", "16px")
+      .style("fill", "#fff")
+      .text("Count");
+
+    lineSvg.append("text")
+      .attr("x", lineWidth / 2)
+      .attr("y", -30)
+      .attr("text-anchor", "middle")
+      .style("font-size", "23px")
+      .style("fill", "#fff")
+      .text("Visitors Per Day");
+  });
+</script>
+
+<%- include('./layout_bottom') %>

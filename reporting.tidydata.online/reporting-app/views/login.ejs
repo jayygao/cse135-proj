@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/style.css">
+  <noscript><style>.ns-warn{display:block!important}</style></noscript>
+</head>
+<body>
+  <noscript>
+    <div class="noscript-banner">⚠ JavaScript is disabled. Some features may not work correctly.</div>
+  </noscript>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="logo">TIDYDATA</div>
+      <h1>Reporting Portal</h1>
+      <p class="sub">Sign in to access your analytics.</p>
+      <% if (error) { %>
+        <div class="alert alert-error"><%= error %></div>
+      <% } %>
+      <form method="POST" action="/login">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://collector.tidydata.online/collector.js"></script>
+</body>
+</html>
